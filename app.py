@@ -20,17 +20,47 @@ def cleanup_files(file_path):
         os.remove(file_path)
 
 # --- 1. 영상 다운로드 (yt-dlp) ---
+# --- 1. 영상 다운로드 (yt-dlp) : 수정된 버전 ---
 def download_video(url):
+    # 브라우저인 척 위장하는 헤더 설정
     ydl_opts = {
-        'format': 'best[ext=mp4]',  # 분석용이므로 mp4
+        'format': 'best[ext=mp4]/best',  # MP4 포맷 우선
         'outtmpl': 'temp_video.%(ext)s',
         'quiet': True,
-        'overwrites': True
+        'no_warnings': True,
+        'overwrites': True,
+        # 봇 탐지 회피를 위한 User-Agent 설정
+        'http_headers': {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'Referer': 'https://www.youtube.com/'
+        },
+        # 에러 발생 시 멈추지 않고 진행
+        'ignoreerrors': True 
     }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=True)
-        return "temp_video.mp4", info.get('duration', 0), info.get('id')
+    
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            
+            # 다운로드 실패 시 처리
+            if not info:
+                raise Exception("유튜브가 다운로드를 거부했습니다 (Bot 탐지).")
+            
+            # 파일이 실제로 존재하는지 확인
+            filename = "temp_video.mp4"
+            if not os.path.exists(filename) or os.path.getsize(filename) == 0:
+                 # 포맷이 달라서 이름이 다를 수 있으니 확인
+                if 'entries' not in info:
+                    filename = ydl.prepare_filename(info)
+                
+                if not os.path.exists(filename) or os.path.getsize(filename) == 0:
+                    raise Exception("다운로드된 파일이 비어있습니다.")
 
+            return filename, info.get('duration', 0), info.get('id')
+            
+    except Exception as e:
+        # 에러 메시지를 호출한 곳으로 던짐
+        raise Exception(f"다운로드 실패: {str(e)}")
 # --- 2. Vision 분석 (OpenCV): 장면 전환 감지 ---
 def analyze_vision(video_path):
     cap = cv2.VideoCapture(video_path)
@@ -179,4 +209,5 @@ if st.button("AI 정밀 분석 시작 🧬"):
         except Exception as e:
             st.error(f"분석 중 오류 발생: {e}")
             # 에러 발생 시 파일 정리 시도
+
             if 'video_path' in locals(): cleanup_files(video_path)
