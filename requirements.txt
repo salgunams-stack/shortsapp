@@ -3,6 +3,6 @@ opencv-python-headless
 librosa
 numpy
 matplotlib
-yt-dlp
+yt-dlp>=2024.08.06  # 최신 버전 강제
 youtube-transcript-api
 moviepy
